@@ -462,6 +462,7 @@ function loadLevel(){
   clearHint();
   buildBoard();
   renderAll();
+  resumeClock();
 }
 function buildBoard(){
   const n=G.n;
@@ -565,7 +566,7 @@ grid.addEventListener('pointercancel',()=>{if(G){G.sel=null;updateSel()}});
 
 /* ---------- clearing & scoring ---------- */
 function doClear(info){
-  const now=performance.now();
+  const now=elapsed();
   G.combo=(G.combo>0&&now-G.last<=COMBO_WINDOW)?G.combo+1:1;
   G.last=now;
   const base=info.cnt;
@@ -601,6 +602,7 @@ function checkEnd(){
 function recordIfNeeded(){return G.score>G.startBest&&G.score>0}
 
 function onWin(){
+  stopClock();
   G.paused=true;
   if(G.mode==='endless'){
     const nextD=ENDLESS_SEQ[Math.min(G.level,2)], nm=MODES[nextD];
@@ -630,6 +632,7 @@ function endEndless(){
     actions:[{label:'关闭'},{label:'再来一局',fill:true,fn:()=>startGame('endless')}]});
 }
 function onLose(){
+  stopClock();
   G.over=true;renderStats();
   const rec=recordIfNeeded();
   const extra=G.mode==='endless'?`<p style="text-align:center">你在第 ${G.level} 关倒下了</p>`:'';
@@ -778,23 +781,36 @@ document.addEventListener('keydown',e=>{
 });
 
 /* ---------- ticker ---------- */
-let lastTick=performance.now();
-setInterval(()=>{
-  const now=performance.now(),dt=now-lastTick;lastTick=now;
-  if(!G||document.hidden)return;
-  if(!G.over&&!G.paused)G.elapsed+=dt;
+let startedAt=null,ticker=0;
+function elapsed(){return startedAt===null?G.elapsed:G.elapsed+(performance.now()-startedAt)}
+function tick(){
+  const now=elapsed(),time=$('#time'),text=fmt(now);
+  if(time.textContent!==text)time.textContent=text;
+  const rem=COMBO_WINDOW-(now-G.last);
+  if(rem<=0)G.combo=0;
+  $('#combo').classList.toggle('on',G.combo>0);
+  if(G.combo>0){
+    const label=$('#comboText'),value=G.combo>=2?`连击 ×${G.combo}`:'连击窗口';
+    if(label.textContent!==value)label.textContent=value;
+    $('#comboBar').style.width=(rem/COMBO_WINDOW*100)+'%';
+  }
+}
+function stopClock(){
+  clearInterval(ticker);
+  G.elapsed=elapsed();startedAt=null;
   $('#time').textContent=fmt(G.elapsed);
-  const cb=$('#combo');
-  if(G.combo>0&&!G.over){
-    const rem=COMBO_WINDOW-(now-G.last);
-    if(rem<=0){G.combo=0;cb.classList.remove('on')}
-    else{
-      cb.classList.toggle('on',G.combo>=1);
-      $('#comboText').textContent=G.combo>=2?`连击 ×${G.combo}`:'连击窗口';
-      $('#comboBar').style.width=(rem/COMBO_WINDOW*100)+'%';
-    }
-  }else cb.classList.remove('on');
-},100);
+  $('#combo').classList.remove('on');
+}
+function resumeClock(){
+  clearInterval(ticker);
+  startedAt=null;
+  if(document.hidden||G.over||G.paused)return;
+  startedAt=performance.now();
+  tick();ticker=setInterval(tick,100);
+}
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden)stopClock();else resumeClock();
+});
 
 window.addEventListener('resize',()=>{if(G&&G.sel)updateSel();clearHint()});
 
