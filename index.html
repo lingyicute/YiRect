@@ -269,7 +269,7 @@
   <footer>Made with love by lingyicute ❤️</footer>
 </div>
 
-<div class="scrim" id="scrim"><div class="dialog" id="dialog"></div></div>
+<div class="scrim" id="scrim" inert><div class="dialog" id="dialog"></div></div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -705,6 +705,9 @@ const ICON_SAD='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d=
 const ICON_INFO='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg>';
 function showDialog({icon,title,body,actions,closable=true,onOpen}){
   cancelSelection();
+  if(scrim.inert)previousFocus=document.activeElement;
+  $('.wrap').inert=true;
+  scrim.inert=false;
   dlgClosable=closable;
   dlg.innerHTML=`<div class="d-icon">${icon||ICON_INFO}</div><h2>${title}</h2><div class="d-body">${body}</div><div class="d-actions"></div>`;
   const box=dlg.querySelector('.d-actions');
@@ -714,8 +717,15 @@ function showDialog({icon,title,body,actions,closable=true,onOpen}){
   });
   scrim.classList.add('show');
   if(onOpen)onOpen(dlg);
+  dlg.tabIndex=-1;dlg.focus({preventScroll:true});dlg.scrollTop=0;
 }
-function closeDialog(force){if(!force&&!dlgClosable)return;scrim.classList.remove('show')}
+let previousFocus=null;
+function closeDialog(force){
+  if(scrim.inert||(!force&&!dlgClosable))return;
+  scrim.classList.remove('show');scrim.inert=true;
+  $('.wrap').inert=false;
+  previousFocus?.focus({preventScroll:true});
+}
 scrim.addEventListener('pointerdown',e=>{if(e.target===scrim)closeDialog()});
 let toastT=0;
 function toast(msg){const t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2200)}
