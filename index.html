@@ -581,7 +581,7 @@ function doClear(info){
   G.score+=base+bonus;
   if(G.score>(bests[G.mode]||0)){bests[G.mode]=G.score;save('tc_best',bests)}
   clearHint();
-  info.list.forEach(i=>{G.grid[i]=0;cells[i].classList.add('clearing')});
+  info.list.forEach(i=>{G.grid[i]=0;cells[i].classList.remove('shuf');cells[i].classList.add('clearing')});
   // floating text
   const f=document.createElement('div');f.className='float';
   f.textContent='+'+base+(bonus?` +${bonus}`:'')+(G.combo>=2?` · 连击×${G.combo}`:'');
@@ -663,7 +663,10 @@ function useHint(){
   clearHint();
   const m=moves[Math.random()*moves.length|0];
   G.hints--;
-  for(let r=m.r1;r<=m.r2;r++)for(let c=m.c1;c<=m.c2;c++)if(G.grid[r*G.n+c]>0)cells[r*G.n+c].classList.add('hint');
+  for(let r=m.r1;r<=m.r2;r++)for(let c=m.c1;c<=m.c2;c++)if(G.grid[r*G.n+c]>0){
+    const el=cells[r*G.n+c];
+    el.classList.remove('shuf');el.classList.add('hint');
+  }
   place(hintBox,m.r1,m.c1,m.r2,m.c2);
   hintTimer=setTimeout(clearHint,3800);
   renderStats();
