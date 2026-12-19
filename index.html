@@ -380,7 +380,8 @@ function generate(n){
   for(let attempt=0;attempt<60;attempt++){
     const g=new Array(total).fill(-1), groups=[]; let nodes=0;
     const rec=from=>{
-      if(++nodes>30000)return null;
+      // Retry a fresh tiling instead of spending a frame on a dead branch.
+      if(++nodes>1000)return null;
       let i=from; while(i<total&&g[i]!==-1)i++;
       if(i>=total)return true;
       const r=(i/n)|0, c=i%n, opts=[];
