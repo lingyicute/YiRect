@@ -420,26 +420,40 @@ function generate(n){
 }
 
 /* ---------- move search ---------- */
-function prefix(g,n){
-  const P=[];for(let i=0;i<=n;i++)P.push(new Array(n+1).fill(0));
-  for(let r=0;r<n;r++)for(let c=0;c<n;c++)P[r+1][c+1]=g[r*n+c]+P[r][c+1]+P[r+1][c]-P[r][c];
-  return P;
-}
 function findMoves(g,n,all){
-  const P=prefix(g,n), res=[];
-  for(let r1=0;r1<n;r1++)for(let r2=r1;r2<n;r2++)for(let c1=0;c1<n;c1++)for(let c2=c1;c2<n;c2++){
-    const s=P[r2+1][c2+1]-P[r1][c2+1]-P[r2+1][c1]+P[r1][c1];
-    if(s>10)break;
-    if(s===10){const m=tight(g,n,r1,c1,r2,c2);if(!all)return [m];res.push(m)}
+  const stride=n+1,P=new Uint16Array(stride*stride),res=[];
+  for(let r=0;r<n;r++){
+    let sum=0;
+    for(let c=0;c<n;c++){
+      sum+=g[r*n+c];
+      P[(r+1)*stride+c+1]=P[r*stride+c+1]+sum;
+    }
   }
-  return res;
+  for(let r1=0;r1<n;r1++)for(let r2=r1;r2<n;r2++){
+    const top=r1*stride,bottom=(r2+1)*stride;
+    if(P[top+n]===P[top+stride+n]||P[bottom+n]===P[bottom-stride+n])continue;
+    // Nonnegative columns let both edges move right without backtracking.
+    let left=0,base=0,end=0;
+    for(let right=1;right<=n;right++){
+      const prev=end;
+      end=P[bottom+right]-P[top+right];
+      if(end===prev)continue;
+      while(end-base>10){
+        left++;
+        base=P[bottom+left]-P[top+left];
+      }
+      if(end-base!==10)continue;
+      if(!all)return true;
+      // Emit each tight box once, without empty margins.
+      while(P[bottom+left+1]-P[top+left+1]===base)left++;
+      if(P[top+stride+right]-P[top+stride+left]===P[top+right]-P[top+left])continue;
+      if(P[bottom+right]-P[bottom+left]===P[bottom-stride+right]-P[bottom-stride+left])continue;
+      res.push({r1,c1:left,r2,c2:right-1});
+    }
+  }
+  return all?res:false;
 }
-function tight(g,n,r1,c1,r2,c2){
-  let a=99,b=-1,c=99,d=-1;
-  for(let r=r1;r<=r2;r++)for(let k=c1;k<=c2;k++)if(g[r*n+k]>0){a=Math.min(a,r);b=Math.max(b,r);c=Math.min(c,k);d=Math.max(d,k)}
-  return {r1:a,c1:c,r2:b,c2:d};
-}
-const hasMove=()=>findMoves(G.grid,G.n,false).length>0;
+const hasMove=()=>findMoves(G.grid,G.n,false);
 const remaining=()=>G.grid.reduce((a,v)=>a+(v>0?1:0),0);
 
 /* ---------- game flow ---------- */
