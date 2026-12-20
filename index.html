@@ -542,18 +542,20 @@ function rectInfo(s){
   for(let r=q.r1;r<=q.r2;r++)for(let c=q.c1;c<=q.c2;c++){const v=G.grid[r*G.n+c];if(v>0){sum+=v;cnt++;list.push(r*G.n+c)}}
   return {q,sum,cnt,list};
 }
-function updateSel(){
-  const s=G.sel;
-  if(!s){selBox.style.display='none';cells.forEach(el=>el.classList.remove('sel'));return}
-  const q=norm(s);
-  for(let r=0;r<G.n;r++)for(let c=0;c<G.n;c++){
-    const i=r*G.n+c,inside=r>=q.r1&&r<=q.r2&&c>=q.c1&&c<=q.c2;
-    cells[i].classList.toggle('sel',inside&&G.grid[i]>0);
+function markSelection(box,skip,on){
+  if(!box)return;
+  for(let r=box.r1;r<=box.r2;r++)for(let c=box.c1;c<=box.c2;c++){
+    if(skip&&r>=skip.r1&&r<=skip.r2&&c>=skip.c1&&c<=skip.c2)continue;
+    const i=r*G.n+c;
+    if(G.grid[i]>0)cells[i].classList.toggle('sel',on);
   }
+}
+function updateSel(){
+  const s=G.sel,q=norm(s);
+  markSelection(s.drawn,q,false);
+  markSelection(q,s.drawn,true);
+  s.drawn=q;
   place(selBox,q.r1,q.c1,q.r2,q.c2);
-  /* 拖动过程中不显示实时和值，也不用颜色暗示是否达标 */
-  selBox.className='box';
-  selBox.firstChild.style.display='none';
 }
 function cellAt(e){
   const rect=grid.getBoundingClientRect(), gap=GAPS[G.n], n=G.n;
@@ -567,8 +569,11 @@ grid.addEventListener('pointerdown',e=>{
   if(e.pointerType==='mouse'&&e.button!==0)return;
   if(!e.isPrimary||G.sel)return;
   e.preventDefault();
-  clearTimeout(selBox._t);
   const {r,c}=cellAt(e);
+  clearTimeout(selBox._t);
+  /* 拖动过程中不显示实时和值，也不用颜色暗示是否达标 */
+  selBox.className='box';
+  selBox.firstChild.style.display='none';
   G.sel={r1:r,c1:c,r2:r,c2:c,active:true,pid:e.pointerId};
   try{grid.setPointerCapture(e.pointerId)}catch(_){}
   updateSel();
@@ -583,7 +588,7 @@ grid.addEventListener('pointerup',e=>{
   const s=G.sel;G.sel=null;
   const {r,c}=cellAt(e);s.r2=r;s.c2=c;
   const info=rectInfo(s);
-  cells.forEach(el=>el.classList.remove('sel'));
+  markSelection(s.drawn,null,false);
   if(info.cnt===0||(s.r1===s.r2&&s.c1===s.c2)){selBox.style.display='none';return}
   if(info.sum===10){selBox.style.display='none';doClear(info)}
   else{
@@ -596,7 +601,8 @@ grid.addEventListener('pointerup',e=>{
 function cancelSelection(){
   if(!G?.sel)return;
   const pid=G.sel.pid;
-  G.sel=null;updateSel();
+  markSelection(G.sel.drawn,null,false);
+  G.sel=null;selBox.style.display='none';
   if(grid.hasPointerCapture(pid))grid.releasePointerCapture(pid);
 }
 for(const type of ['pointercancel','lostpointercapture']){
