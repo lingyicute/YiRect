@@ -715,6 +715,15 @@ function useHint(){
   hintTimer=setTimeout(clearHint,3800);
   renderStats();
 }
+function canMakeTen(vals){
+  // Bit k marks a reachable sum. Each digit can be used only once.
+  let sums=1;
+  for(const v of vals){
+    sums|=sums<<v;
+    if(sums&(1<<10))return true;
+  }
+  return false;
+}
 function doShuffle(){
   if(!G||G.over||G.paused)return;
   if(G.shuffles<=0){toast('本局重排已用完');return}
@@ -724,11 +733,12 @@ function doShuffle(){
   cancelSelection();
   clearTimeout(selBox._t);
   selBox.style.display='none';
+  const possible=canMakeTen(vals);
   let found=false;
-  for(let t=0;t<400&&!found;t++){
+  for(let t=0;t<(possible?400:1)&&!found;t++){
     for(let i=vals.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[vals[i],vals[j]]=[vals[j],vals[i]]}
     idx.forEach((ix,k)=>G.grid[ix]=vals[k]);
-    found=hasMove();
+    found=possible&&hasMove();
   }
   G.shuffles--;G.combo=0;tick();
   clearHint();
