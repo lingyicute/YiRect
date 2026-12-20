@@ -297,12 +297,27 @@ const PRESETS = [0,25,45,85,140,170,195,215,245,270,310,340];
 /* ---------- storage ---------- */
 function load(k,def){try{const v=localStorage.getItem(k);return v?JSON.parse(v):def}catch(e){return def}}
 function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
-const records=load('tc_best',null);
-let bests={};
-for(const k of ORDER){
-  const score=records?.[k];
-  if(Number.isSafeInteger(score)&&score>0)bests[k]=score;
+function readBests(fallback){
+  const records=load('tc_best',fallback),scores={};
+  for(const k of ORDER){
+    const score=records?.[k];
+    if(Number.isSafeInteger(score)&&score>0)scores[k]=score;
+  }
+  return scores;
 }
+let bests=readBests();
+function syncBests(fallback){
+  const previous=bests[G.mode]||0;
+  bests=readBests(fallback);
+  const best=bests[G.mode]||0;
+  if(best!==previous){
+    G.startBest=best;
+    $('#best').textContent=best;
+  }
+}
+window.addEventListener('storage',e=>{
+  if((e.key==='tc_best'||e.key===null)&&e.storageArea===localStorage)syncBests();
+});
 const savedTheme=load('tc_theme',null);
 const themeCfg={
   dark:typeof savedTheme?.dark==='boolean'?savedTheme.dark:!window.matchMedia?.('(prefers-color-scheme: light)').matches,
@@ -597,7 +612,11 @@ function doClear(info){
   const base=info.cnt;
   const bonus=G.combo>=2?Math.ceil(base*0.5*(Math.min(G.combo,6)-1)):0;
   G.score+=base+bonus;
-  if(G.score>(bests[G.mode]||0)){bests[G.mode]=G.score;save('tc_best',bests)}
+  if(G.score>(bests[G.mode]||0)){
+    // Another tab may have saved before its storage event reaches us.
+    syncBests(bests);
+    if(G.score>(bests[G.mode]||0)){bests[G.mode]=G.score;save('tc_best',bests)}
+  }
   clearHint();
   info.list.forEach(i=>{G.grid[i]=0;cells[i].classList.remove('shuf');cells[i].classList.add('clearing')});
   // floating text
