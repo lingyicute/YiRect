@@ -66,7 +66,7 @@
   .combo.on{opacity:1;transform:none}
   .combo span{background:var(--tertiary);color:var(--on-tertiary);padding:4px 12px;border-radius:999px;font-weight:800;font-size:13px}
   .combo .bar{width:70px;height:6px;border-radius:3px;background:var(--sch);overflow:hidden}
-  .combo .bar i{display:block;height:100%;width:100%;background:var(--tertiary);border-radius:3px}
+  .combo .bar i{display:block;transform-origin:left;height:100%;width:100%;background:var(--tertiary);border-radius:3px}
 
   /* board */
   .board-card{
@@ -609,6 +609,7 @@ function doClear(info){
   const now=elapsed();
   G.combo=(G.combo>0&&now-G.last<=COMBO_WINDOW)?G.combo+1:1;
   G.last=now;
+  tick();
   const base=info.cnt;
   const bonus=G.combo>=2?Math.ceil(base*0.5*(Math.min(G.combo,6)-1)):0;
   G.score+=base+bonus;
@@ -723,7 +724,7 @@ function doShuffle(){
     idx.forEach((ix,k)=>G.grid[ix]=vals[k]);
     found=hasMove();
   }
-  G.shuffles--;G.combo=0;
+  G.shuffles--;G.combo=0;tick();
   clearHint();
   cells.forEach(el=>el.classList.remove('shuf'));
   renderCells();
@@ -845,6 +846,8 @@ document.addEventListener('keydown',e=>{
 let startedAt=null,ticker=0;
 function elapsed(){return startedAt===null?G.elapsed:G.elapsed+(performance.now()-startedAt)}
 function tick(){
+  clearTimeout(ticker);
+  if(startedAt===null)return;
   const now=elapsed(),time=$('#time'),text=fmt(now);
   if(time.textContent!==text)time.textContent=text;
   const rem=COMBO_WINDOW-(now-G.last);
@@ -853,21 +856,23 @@ function tick(){
   if(G.combo>0){
     const label=$('#comboText'),value=G.combo>=2?`连击 ×${G.combo}`:'连击窗口';
     if(label.textContent!==value)label.textContent=value;
-    $('#comboBar').style.width=(rem/COMBO_WINDOW*100)+'%';
+    $('#comboBar').style.transform=`scaleX(${rem/COMBO_WINDOW})`;
   }
+  const nextSecond=Math.ceil(1000-now%1000);
+  ticker=setTimeout(tick,G.combo>0?Math.min(100,nextSecond,Math.ceil(rem)):nextSecond);
 }
 function stopClock(){
-  clearInterval(ticker);
+  clearTimeout(ticker);
   G.elapsed=elapsed();startedAt=null;
   $('#time').textContent=fmt(G.elapsed);
   $('#combo').classList.remove('on');
 }
 function resumeClock(){
-  clearInterval(ticker);
+  clearTimeout(ticker);
   startedAt=null;
   if(document.hidden||G.over||G.paused)return;
   startedAt=performance.now();
-  tick();ticker=setInterval(tick,100);
+  tick();
 }
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){cancelSelection();stopClock()}else resumeClock();
