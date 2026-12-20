@@ -206,7 +206,10 @@
     .card b{font-size:23px}
     .chip{padding:0 16px}
   }
-  @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+  @media (prefers-reduced-motion:reduce){
+    *{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+    .cell.hint:not(.sel){background:var(--tertiary);color:var(--on-tertiary)}
+  }
 </style>
 </head>
 <body>
